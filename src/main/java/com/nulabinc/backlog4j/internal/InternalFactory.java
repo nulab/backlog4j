@@ -134,6 +134,8 @@ public interface InternalFactory {
 
     Document createDocument(BacklogHttpResponse res) throws BacklogException;
 
+    UpdateDocumentContentResponse createUpdatedDocument(BacklogHttpResponse res) throws BacklogException;
+
     ResponseList<DocumentComment> createDocumentCommentList(BacklogHttpResponse res) throws BacklogException;
 
     DocumentAttachment createDocumentAttachment(BacklogHttpResponse res) throws BacklogException;

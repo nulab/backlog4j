@@ -1137,6 +1137,29 @@ public class BacklogClientImpl extends BacklogClientBase implements BacklogClien
     }
 
     @Override
+    public UpdatedDocument updateDocument(UpdateDocumentParams params) {
+        if (params.getParamList().isEmpty()) {
+            throw new IllegalArgumentException("Specify title or emoji.");
+        }
+        return factory.createUpdatedDocument(patch(buildEndpoint(documentUpdatePath(params.getDocumentId())), params));
+    }
+
+    @Override
+    public UpdateDocumentContentResponse updateDocumentContent(String documentId, String content) {
+        NameValuePair contentParam = new NameValuePair("content", Objects.requireNonNull(content, "content"));
+        return factory.createUpdatedDocument(patch(buildEndpoint(documentUpdatePath(documentId) + "/content"),
+                Collections.singletonList(contentParam), Collections.emptyList()));
+    }
+
+    private static String documentUpdatePath(String documentId) {
+        Objects.requireNonNull(documentId, "documentId");
+        if (documentId.isEmpty() || documentId.equals(".") || documentId.equals("..")) {
+            throw new IllegalArgumentException("Invalid document ID.");
+        }
+        return "documents/" + URLEncoder.encode(documentId, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    @Override
     public Document deleteDocument(String documentId) {
         return factory.createDocument(delete(buildEndpoint("documents/" + documentId)));
     }

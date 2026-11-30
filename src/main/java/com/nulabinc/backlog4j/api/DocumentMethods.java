@@ -7,12 +7,15 @@ import com.nulabinc.backlog4j.DocumentComment;
 import com.nulabinc.backlog4j.DocumentTag;
 import com.nulabinc.backlog4j.DocumentTree;
 import com.nulabinc.backlog4j.ResponseList;
+import com.nulabinc.backlog4j.UpdateDocumentContentResponse;
+import com.nulabinc.backlog4j.UpdatedDocument;
 import com.nulabinc.backlog4j.api.option.AddDocumentParams;
 import com.nulabinc.backlog4j.api.option.AddDocumentTagsParams;
 import com.nulabinc.backlog4j.api.option.GetDocumentTreeParams;
 import com.nulabinc.backlog4j.api.option.GetDocumentsCountParams;
 import com.nulabinc.backlog4j.api.option.GetDocumentsParams;
 import com.nulabinc.backlog4j.api.option.RemoveDocumentTagsParams;
+import com.nulabinc.backlog4j.api.option.UpdateDocumentParams;
 
 /**
  * Executes Backlog Document APIs.
@@ -60,6 +63,24 @@ public interface DocumentMethods {
      * @return the Document page
      */
     Document getDocument(String documentId);
+
+    /**
+     * Updates a document's title or emoji in a space with the document update API enabled.
+     * Omitted fields keep their current values.
+     * @param params the document identifier and at least one field to update
+     * @return the updated document
+     * @throws IllegalArgumentException if no metadata field was provided or the identifier is empty or a dot segment
+     */
+    UpdatedDocument updateDocument(UpdateDocumentParams params);
+
+    /**
+     * Replaces the entire document body in a space with the document update API enabled.
+     * @param documentId the document identifier
+     * @param content the full body in Pandoc Markdown
+     * @return the document and the content update outcome
+     * @throws com.nulabinc.backlog4j.BacklogAPIException if the API reports an error, including a concurrent edit (HTTP 409)
+     */
+    UpdateDocumentContentResponse updateDocumentContent(String documentId, String content);
 
     /**
      * Deletes the Document page.

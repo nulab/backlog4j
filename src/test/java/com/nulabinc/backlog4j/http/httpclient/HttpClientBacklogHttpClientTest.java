@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.nulabinc.backlog4j.*;
 import com.nulabinc.backlog4j.api.option.CreateWikiParams;
+import com.nulabinc.backlog4j.api.option.UpdateDocumentParams;
 import com.nulabinc.backlog4j.api.option.UpdateWikiParams;
 import com.nulabinc.backlog4j.auth.AccessToken;
 import com.nulabinc.backlog4j.conf.BacklogConfigure;
@@ -21,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.http.HttpClient;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
@@ -62,6 +64,82 @@ class HttpClientBacklogHttpClientTest {
     @AfterEach
     public void teardown() throws IOException {
         this.mockWebServer.shutdown();
+    }
+
+    @Test
+    void updatesDocumentMetadataWithOnlyTheSuppliedFields() throws Exception {
+        String documentId = "019212beac47780c9364a4139afafa5b";
+        mockWebServer.enqueue(new MockResponse().setBody("{\"id\":\"" + documentId + "\","
+                + "\"projectId\":123,\"title\":\"\",\"emoji\":\"📝\",\"statusId\":1,"
+                + "\"plain\":null,\"json\":null,\"createdUserId\":null,\"updatedUserId\":456,"
+                + "\"created\":\"2026-08-29T01:05:54Z\",\"updated\":\"2026-08-29T01:07:02Z\"}"));
+
+        UpdatedDocument document = backlogClient.updateDocument(new UpdateDocumentParams(documentId)
+                .title("Old value").title(""));
+
+        assertEquals(documentId, document.getId());
+        assertEquals(123, document.getProjectId());
+        assertEquals("", document.getTitle());
+        assertEquals("📝", document.getEmoji());
+        assertNull(document.getPlain());
+        assertNull(document.getJson());
+        assertNull(document.getCreatedUserId());
+        assertEquals(456L, document.getUpdatedUserId());
+        assertEquals("2026-08-29T01:07:02Z", document.getUpdated().toInstant().toString());
+
+        RecordedRequest request = mockWebServer.takeRequest();
+        assertEquals("PATCH", request.getMethod());
+        assertEquals("/api/v2/documents/" + documentId, request.getPath());
+        assertEquals(API_KEY, request.getHeader("Backlog-API-Key"));
+        assertEquals("application/x-www-form-urlencoded; charset=UTF-8", request.getHeader("Content-Type"));
+        assertEquals("title=", request.getBody().readUtf8());
+
+        mockWebServer.enqueue(new MockResponse().setBody("{\"emoji\":null}"));
+        assertNull(backlogClient.updateDocument(new UpdateDocumentParams(documentId).emoji("")).getEmoji());
+        assertEquals("emoji=", mockWebServer.takeRequest().getBody().readUtf8());
+    }
+
+    @Test
+    void updatesDocumentContentAndReturnsTheServerOutcome() throws Exception {
+        String content = "# Heading\n\nMarkdown with & and + 📝";
+        mockWebServer.enqueue(new MockResponse().setBody("{\"json\":{\"type\":\"doc\"},"
+                + "\"plain\":\"Fallback text\",\"code\":\"NO_CHANGE\",\"markdownIsFallback\":true}"));
+
+        UpdateDocumentContentResponse document = backlogClient.updateDocumentContent("document/id #1", content);
+
+        assertEquals("{\"type\":\"doc\"}", document.getJson());
+        assertEquals("Fallback text", document.getPlain());
+        assertEquals("NO_CHANGE", document.getCode());
+        assertTrue(document.isMarkdownFallback());
+
+        RecordedRequest request = mockWebServer.takeRequest();
+        assertEquals("PATCH", request.getMethod());
+        assertEquals("/api/v2/documents/document%2Fid%20%231/content", request.getPath());
+        assertEquals("content=" + URLEncoder.encode(content, StandardCharsets.UTF_8), request.getBody().readUtf8());
+    }
+
+    @Test
+    void exposesDocumentContentConflicts() throws Exception {
+        mockWebServer.enqueue(new MockResponse().setResponseCode(409).setBody(
+                "{\"errors\":[{\"message\":\"Document changed\",\"code\":7,\"moreInfo\":\"DOCUMENT_CHANGED\"}]}"));
+
+        BacklogAPIException error = assertThrows(BacklogAPIException.class,
+                () -> backlogClient.updateDocumentContent("document-id", ""));
+
+        assertEquals(409, error.getStatusCode());
+        assertEquals(BacklogAPIException.ErrorType.InvalidRequestError, error.getErrorType());
+        assertEquals("DOCUMENT_CHANGED", error.getBacklogAPIError().getErrors().get(0).getMoreInfo());
+        assertEquals("content=", mockWebServer.takeRequest().getBody().readUtf8());
+    }
+
+    @Test
+    void rejectsEmptyMetadataUpdatesAndInvalidPathSegmentsBeforeSending() {
+        assertThrows(IllegalArgumentException.class,
+                () -> backlogClient.updateDocument(new UpdateDocumentParams("document-id")));
+        assertThrows(IllegalArgumentException.class,
+                () -> backlogClient.updateDocument(new UpdateDocumentParams("..").title("Title")));
+        assertThrows(IllegalArgumentException.class, () -> backlogClient.updateDocumentContent(".", "Body"));
+        assertEquals(0, mockWebServer.getRequestCount());
     }
 
     @Test
