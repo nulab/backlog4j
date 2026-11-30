@@ -558,6 +558,11 @@ public class InternalFactoryJSONImpl implements InternalFactory {
     }
 
     @Override
+    public UpdateDocumentContentResponse createUpdatedDocument(BacklogHttpResponse res) throws BacklogException {
+        return createObject(res.asString(), UpdateDocumentContentResponse.class, UpdatedDocumentJSONImpl.class);
+    }
+
+    @Override
     public ResponseList<DocumentComment> createDocumentCommentList(BacklogHttpResponse res) throws BacklogException {
         return createObjectList(res.asString(), DocumentComment.class, DocumentCommentJSONImpl[].class);
     }
